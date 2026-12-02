@@ -425,7 +425,12 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
           channelName: currentCh?.name,
           mode,
         })
-        .catch(() => {});
+        .catch(() => {
+          if (latestCast.castType === 'exact' && videoId && catalog) {
+            brokenRef.current.add(videoId);
+            playFromChannel(catalog, channelIdx, mode, videoId);
+          }
+        });
     }, 450);
 
     return () => window.clearTimeout(timer);
@@ -495,7 +500,7 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
   if (loading) {
     return (
       <div className="state-screen">
-        <p className="vcr-font">SINTONIZANDO TV 90 (/videos-lista.php)...</p>
+        <p className="vcr-font">SINTONIZANDO TV 90...</p>
       </div>
     );
   }

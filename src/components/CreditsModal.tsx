@@ -91,7 +91,7 @@ export function CreditsModal({ open, onClose, onOpenExternal }: CreditsModalProp
         </div>
 
         <div className="credits-list">
-          {loading && <p className="muted">Carregando lista oficial de /creditos.php...</p>}
+          {loading && <p className="muted">Carregando créditos do acervo...</p>}
           {error && <p className="error-text">{error}</p>}
           {!loading &&
             !error &&

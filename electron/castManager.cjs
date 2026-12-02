@@ -11,6 +11,16 @@ const { Client, Application, DefaultMediaReceiver, JsonController } = require('c
 
 const TV90_APP_ID = '51F1CFC5';
 const TV90_NAMESPACE = 'urn:x-cast:br.com.tv90';
+const CAST_LOG_FILE = path.join(__dirname, '..', 'cast-debug.log');
+
+function castLog(msg, extra) {
+  const line = `[${new Date().toISOString()}] ${msg}${extra !== undefined ? ' ' + JSON.stringify(extra) : ''}\n`;
+  try {
+    fs.appendFileSync(CAST_LOG_FILE, line);
+  } catch {
+    // ignore
+  }
+}
 // Portas já liberadas no firewalld local (serviço kdeconnect 1714-1764 + 1745)
 const PREFERRED_MEDIA_PORTS = [
   1746, 1747, 1748, 1749, 1750, 1751, 1752, 1753, 1754, 1755, 1756, 1757, 1758, 1759, 1760, 1761,
@@ -324,6 +334,7 @@ class CastSessionManager {
 
   async connect(device, syncContext = {}) {
     const castType = syncContext.castType === 'tv90_app' || !syncContext.videoId ? 'tv90_app' : 'exact';
+    castLog('connect()', { host: device?.host, castType, videoId: syncContext.videoId, ch: syncContext.channelNumber });
 
     // Reutiliza sessão DefaultMediaReceiver já conectada no mesmo aparelho
     if (
@@ -335,8 +346,8 @@ class CastSessionManager {
     ) {
       try {
         return await this.loadIntoActivePlayer(device, syncContext);
-      } catch {
-        // Sessão antiga fechou ou expirou: reconecta de forma transparente
+      } catch (err) {
+        castLog('loadIntoActivePlayer failed, reconnecting', { err: err?.message || String(err) });
       }
     }
 
@@ -408,6 +419,7 @@ class CastSessionManager {
     player.on('status', (status) => {
       if (this.client !== client || this.app !== player) return;
       const meta = this.currentMeta || {};
+      castLog('player status', { playerState: status.playerState, idleReason: status.idleReason, videoId: meta.videoId });
 
       if (status.playerState === 'IDLE' && status.idleReason === 'ERROR') {
         this.emitEvent({

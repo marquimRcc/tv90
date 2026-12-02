@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getLocalCatalog, getLocalCredits } from '../src/core/apiClient';
 import {
   EGG_CHANNEL_NUMBER,
   expandAspectRatios,
@@ -89,5 +90,23 @@ describe('scheduleEngine', () => {
     expect(cleanSongTitle('Legião Urbana - Tempo Perdido (Official Music Video) [HD]')).toBe(
       'Legião Urbana - Tempo Perdido',
     );
+  });
+});
+
+describe('offline catalog & credits', () => {
+  it('carrega catálogo embutido localmente sem depender de tv90.com.br', () => {
+    const catalog = getLocalCatalog();
+    expect(catalog.version).toBeGreaterThan(0);
+    const totalVideos = catalog.channels.reduce((sum, ch) => sum + ch.videos.length, 0);
+    expect(totalVideos).toBeGreaterThan(2000);
+    expect(catalog.channels.some((c) => c.name === 'CULTURA')).toBe(true);
+    expect(catalog.channels.some((c) => c.number === 90)).toBe(true);
+    expect(catalog.channels.some((c) => c.number === EGG_CHANNEL_NUMBER)).toBe(true);
+  });
+
+  it('carrega créditos embutidos localmente sem depender de tv90.com.br', () => {
+    const credits = getLocalCredits();
+    expect(credits.channels.length).toBe(360);
+    expect(credits.channels[0]?.url).toMatch(/^https:\/\/www\.youtube\.com\/channel\//);
   });
 });

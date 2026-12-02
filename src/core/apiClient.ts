@@ -1,8 +1,36 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import localCreditsData from '../data/creditos.json';
+import localVideosListaRaw from '../data/videos_lista.js?raw';
 import { buildCatalogFromGlobals, parseVideosListaScript } from './catalogParser';
 import type { CreditsPayload, MuralPost, Tv90Catalog, YoutubeOEmbedInfo } from './types';
 
 export const TV90_ORIGIN = 'https://tv90.com.br';
+
+interface RawCreditsJson {
+  t?: number;
+  canais?: Array<[string, string, number]>;
+}
+
+function parseCreditsPayload(parsed: RawCreditsJson): CreditsPayload {
+  const channels = (parsed.canais ?? []).map(([channelId, name, videoCount]) => ({
+    channelId,
+    name,
+    videoCount,
+    url: `https://www.youtube.com/channel/${channelId}`,
+  }));
+  return {
+    updatedAt: parsed.t ?? 0,
+    channels,
+  };
+}
+
+export function getLocalCatalog(): Tv90Catalog {
+  return parseVideosListaScript(localVideosListaRaw);
+}
+
+export function getLocalCredits(): CreditsPayload {
+  return parseCreditsPayload(localCreditsData as RawCreditsJson);
+}
 
 function resolvePath(path: string): string {
   const normalized = path.startsWith('/') ? path : `/${path}`;
@@ -70,40 +98,54 @@ function loadScriptCatalogBrowser(): Promise<Tv90Catalog> {
   });
 }
 
-export async function fetchCatalog(): Promise<Tv90Catalog> {
+export async function fetchCatalog(options?: { tryRemote?: boolean }): Promise<Tv90Catalog> {
+  if (!options?.tryRemote) {
+    return getLocalCatalog();
+  }
+
   if (
     typeof window !== 'undefined' &&
     !window.tv90Desktop?.isElectron &&
     !Capacitor.isNativePlatform() &&
     !import.meta.env.DEV
   ) {
-    return loadScriptCatalogBrowser();
+    try {
+      return await loadScriptCatalogBrowser();
+    } catch {
+      return getLocalCatalog();
+    }
   }
 
   try {
     const text = await fetchTextTransport(`/videos-lista.php?z=${Date.now()}`);
     return parseVideosListaScript(text);
-  } catch (err) {
+  } catch {
     if (typeof document !== 'undefined') {
-      return loadScriptCatalogBrowser();
+      try {
+        return await loadScriptCatalogBrowser();
+      } catch {
+        return getLocalCatalog();
+      }
     }
-    throw err;
+    return getLocalCatalog();
   }
 }
 
-export async function fetchCredits(): Promise<CreditsPayload> {
-  const raw = await fetchTextTransport(`/creditos.php?z=${Date.now()}`);
-  const parsed = JSON.parse(raw) as { t?: number; canais?: Array<[string, string, number]> };
-  const channels = (parsed.canais ?? []).map(([channelId, name, videoCount]) => ({
-    channelId,
-    name,
-    videoCount,
-    url: `https://www.youtube.com/channel/${channelId}`,
-  }));
-  return {
-    updatedAt: parsed.t ?? 0,
-    channels,
-  };
+export async function fetchCredits(options?: { tryRemote?: boolean }): Promise<CreditsPayload> {
+  if (!options?.tryRemote) {
+    return getLocalCredits();
+  }
+
+  try {
+    const raw = await fetchTextTransport(`/creditos.php?z=${Date.now()}`);
+    const parsed = JSON.parse(raw) as RawCreditsJson;
+    if (!Array.isArray(parsed.canais) || parsed.canais.length === 0) {
+      return getLocalCredits();
+    }
+    return parseCreditsPayload(parsed);
+  } catch {
+    return getLocalCredits();
+  }
 }
 
 export async function fetchRemoteVersion(): Promise<number> {
