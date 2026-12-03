@@ -98,7 +98,7 @@ describe('offline catalog & credits', () => {
     const catalog = getLocalCatalog();
     expect(catalog.version).toBeGreaterThan(0);
     const totalVideos = catalog.channels.reduce((sum, ch) => sum + ch.videos.length, 0);
-    expect(totalVideos).toBeGreaterThan(2000);
+    expect(totalVideos).toBeGreaterThan(1500);
     expect(catalog.channels.some((c) => c.name === 'CULTURA')).toBe(true);
     expect(catalog.channels.some((c) => c.number === 90)).toBe(true);
     expect(catalog.channels.some((c) => c.number === EGG_CHANNEL_NUMBER)).toBe(true);

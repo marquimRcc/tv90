@@ -4,10 +4,11 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const DEFAULT_KIDS_DIR = '/run/media/marcos/ArquivosTB/Arquivos/Anos90/ModoKids';
+const DEFAULT_TV90_DIR = '/run/media/marcos/ArquivosTB/Arquivos/Anos90/TV90';
 const VIDEOS_LISTA_PATH = path.join(__dirname, '..', 'src', 'data', 'videos_lista.js');
 
 const STAGE_DEFS = [
-  { id: 1, label: '1. Catálogo Kids (692 vídeos)' },
+  { id: 1, label: '1. Catálogo TV 90 Completo' },
   { id: 2, label: '2. Verificação de Disco e Existentes' },
   { id: 3, label: '3. Download 720p (H.264 / AAC)' },
   { id: 4, label: '4. Metadados e Índice (kids-index.json)' },
@@ -48,7 +49,7 @@ function formatBytes(bytes) {
   return `${val.toFixed(u >= 2 ? 2 : 0)} ${units[u]}`;
 }
 
-function loadKidsCatalogItems() {
+function loadKidsCatalogItems(onlyKids = false) {
   const raw = fs.readFileSync(VIDEOS_LISTA_PATH, 'utf8');
   const sandbox = {};
   const fn = new Function('window', raw);
@@ -62,13 +63,27 @@ function loadKidsCatalogItems() {
     for (const row of rows) {
       const id = row[0];
       const isKids = Boolean(row[3]);
-      if (!isKids || !id || removed.has(id)) continue;
+      if ((onlyKids && !isKids) || !id || removed.has(id)) continue;
       if (!byId.has(id)) {
         byId.set(id, { videoId: id, channels: [channelName] });
       } else {
         const entry = byId.get(id);
         if (!entry.channels.includes(channelName)) {
           entry.channels.push(channelName);
+        }
+      }
+    }
+  }
+
+  if (!onlyKids) {
+    for (const id of Array.isArray(sandbox.TV90_C90) ? sandbox.TV90_C90 : []) {
+      if (!id || removed.has(id)) continue;
+      if (!byId.has(id)) {
+        byId.set(id, { videoId: id, channels: ['CANAL 90'] });
+      } else {
+        const entry = byId.get(id);
+        if (!entry.channels.includes('CANAL 90')) {
+          entry.channels.push('CANAL 90');
         }
       }
     }
@@ -209,7 +224,7 @@ function serveVideoFileWithRange(filePath, req, res, extraHeaders = {}) {
 }
 
 class KidsOfflineManager {
-  constructor(emitProgress, baseDir = process.env.TV90_KIDS_DIR || DEFAULT_KIDS_DIR) {
+  constructor(emitProgress, baseDir = process.env.TV90_OFFLINE_DIR || process.env.TV90_KIDS_DIR || DEFAULT_TV90_DIR) {
     this.emitProgress = emitProgress || (() => {});
     this.baseDir = baseDir;
     this.running = false;
@@ -267,42 +282,51 @@ class KidsOfflineManager {
 
   resolveOfflineVideoPath(videoId) {
     if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-    const filePath = path.join(this.baseDir, 'videos', `${videoId}.mp4`);
-    try {
-      const st = fs.statSync(filePath);
-      if (st.isFile() && st.size > 10240) {
-        return filePath;
+    const dirs = [this.baseDir, DEFAULT_KIDS_DIR];
+    for (const dir of dirs) {
+      const filePath = path.join(dir, 'videos', `${videoId}.mp4`);
+      try {
+        const st = fs.statSync(filePath);
+        if (st.isFile() && st.size > 10240) {
+          return filePath;
+        }
+      } catch {
+        // not present
       }
-    } catch {
-      // not present
     }
     return null;
   }
 
   getManifest() {
     const { videosDir, indexPath, failuresPath } = this.getPaths();
-    const index = safeReadJson(indexPath, {});
+    const kidsIndex = safeReadJson(path.join(DEFAULT_KIDS_DIR, 'kids-index.json'), {});
+    const ownIndex = safeReadJson(indexPath, {});
+    const index = { ...kidsIndex, ...ownIndex };
     const failures = safeReadJson(failuresPath, {});
-    const availableIds = [];
+    const availableSet = new Set();
     let totalBytesOnDisk = 0;
 
-    if (fs.existsSync(videosDir)) {
-      const files = fs.readdirSync(videosDir);
-      for (const file of files) {
+    for (const dir of [DEFAULT_KIDS_DIR, this.baseDir]) {
+      const vDir = path.join(dir, 'videos');
+      if (!fs.existsSync(vDir)) continue;
+      for (const file of fs.readdirSync(vDir)) {
         if (!file.endsWith('.mp4')) continue;
         const id = file.slice(0, -4);
         if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
         try {
-          const st = fs.statSync(path.join(videosDir, file));
+          const st = fs.statSync(path.join(vDir, file));
           if (st.isFile() && st.size > 10240) {
-            availableIds.push(id);
-            totalBytesOnDisk += st.size;
+            if (!availableSet.has(id)) {
+              availableSet.add(id);
+              totalBytesOnDisk += st.size;
+            }
           }
         } catch {
           // ignore
         }
       }
     }
+    const availableIds = Array.from(availableSet);
 
     return {
       baseDir: this.baseDir,

@@ -98,9 +98,9 @@ export function KidsSyncView({ open, standalone = false, onClose, onSyncUpdated 
         <div className="nx-brand">
           <img src="./icons/tv90-canal90.png" alt="TV 90" className="nx-icon" />
           <div>
-            <h1 className="nx-title">TV 90 — Sincronizador Modo Kids (720p Offline)</h1>
+            <h1 className="nx-title">TV 90 — Sincronizador Offline Completo (720p)</h1>
             <p className="nx-subtitle">
-              Acervo Kids em MP4 (H.264 + AAC) • Destino: {progress?.baseDir || '/run/media/marcos/ArquivosTB/Arquivos/Anos90/ModoKids'}
+              Acervo TV 90 em MP4 (H.264 + AAC) • Destino: {progress?.baseDir || '/run/media/marcos/ArquivosTB/Arquivos/Anos90/TV90'}
             </p>
           </div>
         </div>
