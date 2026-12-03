@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "electron:dev": "ELECTRON_DEV=1 electron .",
-    "electron:start": "npm run build && electron ."
+    "electron:start": "npm run build && electron .",
+    "kids:sync-ui": "ELECTRON_KIDS_SYNC=1 bash ./iniciar.sh",
+    "kids:sync": "node scripts/sync-kids-offline.cjs"
   },
   "dependencies": {
     "@capacitor/core": "^7.0.0",

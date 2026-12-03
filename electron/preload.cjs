@@ -21,4 +21,14 @@ contextBridge.exposeInMainWorld('tv90Desktop', {
     ipcRenderer.on('tv90:webviewContextMenu', handler);
     return () => ipcRenderer.removeListener('tv90:webviewContextMenu', handler);
   },
+  kidsOfflineGetManifest: () => ipcRenderer.invoke('tv90:kidsOfflineGetManifest'),
+  kidsOfflineGetStatus: () => ipcRenderer.invoke('tv90:kidsOfflineGetStatus'),
+  kidsOfflineStartSync: (options) => ipcRenderer.invoke('tv90:kidsOfflineStartSync', options),
+  kidsOfflineStopSync: () => ipcRenderer.invoke('tv90:kidsOfflineStopSync'),
+  kidsOfflineOpenDir: () => ipcRenderer.invoke('tv90:kidsOfflineOpenDir'),
+  onKidsOfflineProgress: (cb) => {
+    const handler = (_ev, payload) => cb(payload);
+    ipcRenderer.on('tv90:kidsOfflineProgress', handler);
+    return () => ipcRenderer.removeListener('tv90:kidsOfflineProgress', handler);
+  },
 });

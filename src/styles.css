@@ -802,3 +802,266 @@ body,
     transform: rotate(360deg);
   }
 }
+
+.local-video-frame {
+  background: #000;
+  object-fit: contain;
+}
+
+.tv-stage.aspect-zoom .local-video-frame {
+  object-fit: cover;
+}
+
+.tv-stage.aspect-estica .local-video-frame {
+  object-fit: fill;
+}
+
+.nx-standalone-shell {
+  width: 100%;
+  height: 100%;
+  background: #141414;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 16px;
+}
+
+.nx-window {
+  width: min(880px, 100%);
+  max-height: 92vh;
+  background: #161616;
+  border: 1px solid #2b2b2b;
+  border-radius: 10px;
+  padding: 18px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #e5e7eb;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.nx-window.nx-standalone {
+  width: 100%;
+  max-height: 100%;
+  height: 100%;
+}
+
+.nx-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nx-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nx-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+}
+
+.nx-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.nx-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #22d3ee;
+  word-break: break-all;
+}
+
+.nx-progress-card {
+  background: #1d1d1d;
+  border: 1px solid #2d2d2d;
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nx-progress-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nx-stage-heading {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.nx-stage-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.nx-percent-big {
+  font-size: 20px;
+  font-weight: 700;
+  color: #00e5ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-bar-track {
+  width: 100%;
+  height: 18px;
+  background: #0e0e0e;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.nx-bar-fill {
+  height: 100%;
+  background: #00e5ff;
+  transition: width 0.25s ease;
+}
+
+.nx-current-video {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #cbd5e1;
+  padding-top: 2px;
+}
+
+.nx-cur-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 58%;
+}
+
+.nx-cur-stats {
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-cur-stats strong {
+  color: #00e5ff;
+}
+
+.nx-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nx-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #9ca3af;
+}
+
+.nx-stages-grid {
+  background: #1b1b1b;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+}
+
+.nx-stage-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.nx-stage-item.status-done {
+  color: #22c55e;
+}
+
+.nx-stage-item.status-active {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.nx-stage-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+}
+
+.nx-log-section {
+  flex: 1;
+  min-height: 150px;
+}
+
+.nx-log-box {
+  flex: 1;
+  min-height: 140px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #0d0d0d;
+  border: 1px solid #262626;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.nx-log-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.nx-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid #262626;
+  padding-top: 10px;
+}
+
+.nx-footer-meta {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.nx-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nx-btn-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #06b6d4;
+  color: #041014;
+}
+
+.nx-btn-warn {
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #facc15;
+}

@@ -4,6 +4,7 @@ import {
   Cast,
   ChevronDown,
   ChevronUp,
+  HardDriveDownload,
   Info,
   ListVideo,
   Maximize2,
@@ -24,11 +25,20 @@ import {
   pickNextVideo,
   pickPoolVideo,
 } from '../core/scheduleEngine';
-import type { CastDeviceInfo, CastEventPayload, RemoteCommand, Tv90Catalog, TvMode } from '../core/types';
+import type {
+  CastDeviceInfo,
+  CastEventPayload,
+  KidsOfflineManifest,
+  RemoteCommand,
+  Tv90Catalog,
+  TvMode,
+} from '../core/types';
 import { CastModal } from './CastModal';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { CreditsModal } from './CreditsModal';
 import { GuideDrawer } from './GuideDrawer';
+import { KidsSyncView } from './KidsSyncView';
+import { LocalVideoStage } from './LocalVideoStage';
 import { YouTubeStage, type AspectMode } from './YouTubeStage';
 
 interface NativePlayerAppProps {
@@ -56,6 +66,8 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [castOpen, setCastOpen] = useState(false);
+  const [kidsSyncOpen, setKidsSyncOpen] = useState(false);
+  const [offlineManifest, setOfflineManifest] = useState<KidsOfflineManifest | null>(null);
   const [contextPos, setContextPos] = useState<{ x: number; y: number } | null>(null);
   const [osdVisible, setOsdVisible] = useState(true);
   const [digitBuffer, setDigitBuffer] = useState('');
@@ -156,9 +168,42 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
     };
   }, [playFromChannel]);
 
+  const refreshOfflineManifest = useCallback(() => {
+    const desktop = window.tv90Desktop;
+    if (!desktop?.isElectron || !desktop.kidsOfflineGetManifest) return;
+    desktop
+      .kidsOfflineGetManifest()
+      .then((manifest) => {
+        if (!manifest) return;
+        setOfflineManifest(manifest);
+        for (const failedId of Object.keys(manifest.failures || {})) {
+          brokenRef.current.add(failedId);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshOfflineManifest();
+  }, [refreshOfflineManifest]);
+
+  const offlineAvailableSet = useMemo(
+    () => new Set(offlineManifest?.availableIds ?? []),
+    [offlineManifest],
+  );
+  const localVideoSrc =
+    videoId && offlineManifest?.mediaBaseUrl && offlineAvailableSet.has(videoId)
+      ? `${offlineManifest.mediaBaseUrl}/offline-media/${videoId}.mp4`
+      : null;
+
   useEffect(() => {
     if (!videoId) {
       setVideoTitle('');
+      return;
+    }
+    const localMeta = offlineManifest?.index?.[videoId];
+    if (localMeta?.title) {
+      setVideoTitle(mode === 'MUSICA' ? cleanSongTitle(localMeta.title) : localMeta.title);
       return;
     }
     let cancelled = false;
@@ -171,7 +216,7 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
     return () => {
       cancelled = true;
     };
-  }, [videoId, mode]);
+  }, [videoId, mode, offlineManifest]);
 
   const mainChannelsCount = useMemo(
     () => (catalog ? catalog.channels.filter((c) => !c.hidden).length : 0),
@@ -525,32 +570,61 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
           setContextPos({ x: e.clientX, y: e.clientY });
         }}
       >
-        <YouTubeStage
-          videoId={videoId}
-          startSeconds={startSec}
-          volume={volume}
-          muted={muted}
-          crtEnabled={crtEnabled}
-          captionsEnabled={captionsEnabled}
-          aspectMode={aspectMode}
-          knownRatio={knownRatio}
-          powered={powered}
-          onVideoEnded={() => {
-            if (activeCastRef.current?.status === 'connected' && activeCastRef.current.castType === 'exact') {
-              return;
-            }
-            if (catalog) playFromChannel(catalog, channelIdx, mode, videoId ?? undefined);
-          }}
-          onVideoError={() => {
-            if (videoId && catalog) {
-              brokenRef.current.add(videoId);
-              playFromChannel(catalog, channelIdx, mode, videoId);
-            }
-          }}
-          onTimeUpdate={(sec) => {
-            currentTimeRef.current = sec;
-          }}
-        />
+        {localVideoSrc && videoId ? (
+          <LocalVideoStage
+            src={localVideoSrc}
+            videoId={videoId}
+            startSeconds={startSec}
+            volume={volume}
+            muted={muted}
+            crtEnabled={crtEnabled}
+            aspectMode={aspectMode}
+            knownRatio={knownRatio}
+            powered={powered}
+            onVideoEnded={() => {
+              if (activeCastRef.current?.status === 'connected' && activeCastRef.current.castType === 'exact') {
+                return;
+              }
+              if (catalog) playFromChannel(catalog, channelIdx, mode, videoId ?? undefined);
+            }}
+            onVideoError={() => {
+              if (videoId && catalog) {
+                brokenRef.current.add(videoId);
+                playFromChannel(catalog, channelIdx, mode, videoId);
+              }
+            }}
+            onTimeUpdate={(sec) => {
+              currentTimeRef.current = sec;
+            }}
+          />
+        ) : (
+          <YouTubeStage
+            videoId={videoId}
+            startSeconds={startSec}
+            volume={volume}
+            muted={muted}
+            crtEnabled={crtEnabled}
+            captionsEnabled={captionsEnabled}
+            aspectMode={aspectMode}
+            knownRatio={knownRatio}
+            powered={powered}
+            onVideoEnded={() => {
+              if (activeCastRef.current?.status === 'connected' && activeCastRef.current.castType === 'exact') {
+                return;
+              }
+              if (catalog) playFromChannel(catalog, channelIdx, mode, videoId ?? undefined);
+            }}
+            onVideoError={() => {
+              if (videoId && catalog) {
+                brokenRef.current.add(videoId);
+                playFromChannel(catalog, channelIdx, mode, videoId);
+              }
+            }}
+            onTimeUpdate={(sec) => {
+              currentTimeRef.current = sec;
+            }}
+          />
+        )}
 
         {powered && (osdVisible || digitBuffer) && (
           <div className="tv-osd">
@@ -561,6 +635,7 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
             </div>
             <div className="osd-top-left vcr-font">
               MODO: {mode} • VOL {muted ? 'MUDO' : `${volume}%`}
+              {localVideoSrc ? ' • OFFLINE' : ''}
             </div>
             {videoTitle && (
               <div className="osd-bottom-left vcr-font">
@@ -710,12 +785,30 @@ export function NativePlayerApp({ onOpenExternal }: NativePlayerAppProps) {
         </div>
 
         <div className="dock-group">
+          {window.tv90Desktop?.isElectron && (
+            <button
+              type="button"
+              className={`dock-btn ${kidsSyncOpen ? 'active' : ''}`}
+              onClick={() => setKidsSyncOpen(true)}
+              title="Baixar e gerenciar Modo Kids Offline (720p)"
+            >
+              <HardDriveDownload size={15} /> Kids Offline ({offlineAvailableSet.size})
+            </button>
+          )}
           <button type="button" className="dock-btn" onClick={() => setCreditsOpen(true)}>
             <Users size={15} /> Créditos ({catalog ? '360+ acervos' : '...'})
           </button>
         </div>
       </footer>
 
+      <KidsSyncView
+        open={kidsSyncOpen}
+        onClose={() => {
+          setKidsSyncOpen(false);
+          refreshOfflineManifest();
+        }}
+        onSyncUpdated={refreshOfflineManifest}
+      />
       <CreditsModal
         open={creditsOpen}
         onClose={() => setCreditsOpen(false)}

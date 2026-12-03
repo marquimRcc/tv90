@@ -109,6 +109,73 @@ export interface CastEventPayload {
   error?: string;
 }
 
+export interface KidsOfflineMeta {
+  videoId: string;
+  file: string;
+  channels: string[];
+  title: string;
+  duration?: number;
+  width?: number;
+  height?: number;
+  uploader?: string;
+  sizeBytes: number;
+  downloadedAt: number;
+}
+
+export interface KidsOfflineManifest {
+  baseDir: string;
+  mediaBaseUrl: string;
+  availableIds: string[];
+  index: Record<string, KidsOfflineMeta>;
+  failures: Record<string, { videoId: string; reason: string; failedAt: number }>;
+  totalBytesOnDisk: number;
+  diskFreeBytes: number;
+}
+
+export interface KidsOfflineStageItem {
+  id: number;
+  label: string;
+  status: 'pending' | 'active' | 'done' | 'error';
+}
+
+export interface KidsOfflineCurrentVideo {
+  videoId: string;
+  channels: string[];
+  index: number;
+  total: number;
+  title: string;
+  percent: number;
+  speed: string;
+  eta: string;
+  downloadedBytes: number;
+  totalBytes: number;
+}
+
+export interface KidsOfflineProgress {
+  running: boolean;
+  finished: boolean;
+  cancelled: boolean;
+  error: string;
+  baseDir: string;
+  currentStageId: number;
+  stages: KidsOfflineStageItem[];
+  totalUnique: number;
+  completed: number;
+  downloaded: number;
+  skipped: number;
+  failed: number;
+  overallPercent: number;
+  currentVideo: KidsOfflineCurrentVideo | null;
+  totalBytesOnDisk: number;
+  diskFreeBytes: number;
+  diskTotalBytes?: number;
+  cpuTempC?: number | null;
+  hddTempC?: number | null;
+  nvmeTempC?: number | null;
+  startedAt: number;
+  logs: string[];
+}
+
 export interface DesktopBridge {
   isElectron: true;
   platform: string;
@@ -125,6 +192,12 @@ export interface DesktopBridge {
   castDisconnect: () => Promise<{ ok: boolean }>;
   onCastEvent: (cb: (payload: CastEventPayload) => void) => () => void;
   onWebviewContextMenu: (cb: (pos: { x: number; y: number }) => void) => () => void;
+  kidsOfflineGetManifest: () => Promise<KidsOfflineManifest | null>;
+  kidsOfflineGetStatus: () => Promise<KidsOfflineProgress | null>;
+  kidsOfflineStartSync: (options?: { retryFailures?: boolean; cookiesFromBrowser?: string }) => Promise<{ ok: boolean; message?: string }>;
+  kidsOfflineStopSync: () => Promise<{ ok: boolean }>;
+  kidsOfflineOpenDir: () => Promise<boolean>;
+  onKidsOfflineProgress: (cb: (payload: KidsOfflineProgress) => void) => () => void;
 }
 
 declare global {

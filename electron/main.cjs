@@ -3,11 +3,15 @@ const http = require('node:http');
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, Menu, nativeImage, net, session, shell } = require('electron');
 const { discoverCastDevices, CastSessionManager } = require('./castManager.cjs');
+const { KidsOfflineManager, serveVideoFileWithRange } = require('./kidsOfflineManager.cjs');
 
 const ALLOWED_API_ORIGIN = 'https://tv90.com.br';
 const APP_ICON_PATH = path.join(__dirname, '..', 'public', 'icons', 'tv90-canal90.png');
 let mainWindow = null;
 let castManager = null;
+let kidsOfflineManager = null;
+let offlineMediaServer = null;
+let offlineMediaOrigin = '';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -72,10 +76,44 @@ function setupYouTubeRefererHeader() {
   );
 }
 
+function startOfflineMediaServer(manager) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const reqPath = (req.url || '/').split('?')[0];
+      const m = /^\/offline-media\/([A-Za-z0-9_-]{11})\.mp4$/i.exec(reqPath);
+      const filePath = m ? manager.resolveOfflineVideoPath(m[1]) : null;
+      if (!filePath) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      serveVideoFileWithRange(filePath, req, res, {
+        'Access-Control-Allow-Origin': '*',
+      });
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      offlineMediaServer = server;
+      resolve(`http://127.0.0.1:${addr.port}`);
+    });
+  });
+}
+
 async function createWindow() {
   if (process.env.ELECTRON_DEV !== '1') {
     localOrigin = await startDistServer(path.join(__dirname, '..', 'dist'));
   }
+
+  kidsOfflineManager = new KidsOfflineManager((payload) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('tv90:kidsOfflineProgress', payload);
+    }
+  });
+  offlineMediaOrigin = await startOfflineMediaServer(kidsOfflineManager);
+
+  const isKidsSyncWindow =
+    process.env.ELECTRON_KIDS_SYNC === '1' || process.argv.includes('--kids-sync');
 
   setupYouTubeRefererHeader();
   Menu.setApplicationMenu(null);
@@ -83,14 +121,14 @@ async function createWindow() {
   const appIcon = fs.existsSync(APP_ICON_PATH) ? nativeImage.createFromPath(APP_ICON_PATH) : undefined;
 
   const win = new BrowserWindow({
-    width: 1280,
-    height: 780,
+    width: isKidsSyncWindow ? 940 : 1280,
+    height: isKidsSyncWindow ? 700 : 780,
     minWidth: 800,
     minHeight: 540,
     autoHideMenuBar: true,
     icon: appIcon,
     backgroundColor: '#070b14',
-    title: 'TV 90 — Multiplataforma',
+    title: isKidsSyncWindow ? 'TV 90 — Modo Kids Offline (720p)' : 'TV 90 — Multiplataforma',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -104,9 +142,10 @@ async function createWindow() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('tv90:castEvent', payload);
     }
-  });
+  }, kidsOfflineManager);
 
-  await win.loadURL(localOrigin);
+  const startUrl = isKidsSyncWindow ? `${localOrigin}/?view=kids-sync` : localOrigin;
+  await win.loadURL(startUrl);
 
   win.webContents.on('did-attach-webview', (_ev, webContents) => {
     webContents.on('context-menu', (_menuEv, params) => {
@@ -184,6 +223,37 @@ ipcMain.handle('tv90:castDisconnect', async () => {
   return { ok: true };
 });
 
+ipcMain.handle('tv90:kidsOfflineGetManifest', async () => {
+  if (!kidsOfflineManager) return null;
+  return {
+    ...kidsOfflineManager.getManifest(),
+    mediaBaseUrl: offlineMediaOrigin,
+  };
+});
+
+ipcMain.handle('tv90:kidsOfflineGetStatus', async () => {
+  if (!kidsOfflineManager) return null;
+  return kidsOfflineManager.getStatus();
+});
+
+ipcMain.handle('tv90:kidsOfflineStartSync', async (_ev, options) => {
+  if (!kidsOfflineManager) throw new Error('KidsOfflineManager não inicializado');
+  kidsOfflineManager.startSync(options || {}).catch(() => {});
+  return { ok: true };
+});
+
+ipcMain.handle('tv90:kidsOfflineStopSync', async () => {
+  if (!kidsOfflineManager) return { ok: false };
+  return kidsOfflineManager.stopSync();
+});
+
+ipcMain.handle('tv90:kidsOfflineOpenDir', async () => {
+  if (!kidsOfflineManager) return false;
+  fs.mkdirSync(kidsOfflineManager.baseDir, { recursive: true });
+  await shell.openPath(kidsOfflineManager.baseDir);
+  return true;
+});
+
 app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => {
@@ -194,6 +264,10 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (castManager) {
     castManager.shutdown();
+  }
+  if (offlineMediaServer) {
+    offlineMediaServer.close();
+    offlineMediaServer = null;
   }
   if (localServer) {
     localServer.close();

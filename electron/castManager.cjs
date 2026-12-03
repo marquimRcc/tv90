@@ -8,6 +8,7 @@ const util = require('node:util');
 const { execFile } = require('node:child_process');
 const mdnsFactory = require('multicast-dns');
 const { Client, Application, DefaultMediaReceiver, JsonController } = require('castv2-client');
+const { serveVideoFileWithRange } = require('./kidsOfflineManager.cjs');
 
 const TV90_APP_ID = '51F1CFC5';
 const TV90_NAMESPACE = 'urn:x-cast:br.com.tv90';
@@ -291,8 +292,9 @@ function listenOnPreferredPort(server) {
 }
 
 class CastSessionManager {
-  constructor(emitEvent) {
+  constructor(emitEvent, kidsOfflineManager = null) {
     this.emitEvent = emitEvent;
+    this.kidsOfflineManager = kidsOfflineManager;
     this.client = null;
     this.app = null;
     this.device = null;
@@ -322,6 +324,10 @@ class CastSessionManager {
       if (!streamEntry) {
         res.writeHead(404, CORS_HEADERS);
         res.end();
+        return;
+      }
+      if (streamEntry.type === 'local' && streamEntry.filePath) {
+        serveVideoFileWithRange(streamEntry.filePath, req, res, CORS_HEADERS);
         return;
       }
       proxyUpstreamRequest(streamEntry, req, res);
@@ -380,7 +386,18 @@ class CastSessionManager {
   }
 
   async prepareStreamMedia(syncContext) {
-    const stream = await extractDirectStream(syncContext.videoId);
+    const localFilePath = this.kidsOfflineManager?.resolveOfflineVideoPath(syncContext.videoId);
+    const localMeta = localFilePath ? this.kidsOfflineManager?.getManifest()?.index?.[syncContext.videoId] : null;
+    const stream = localFilePath
+      ? {
+          type: 'local',
+          filePath: localFilePath,
+          ext: 'mp4',
+          contentType: 'video/mp4',
+          title: localMeta?.title || syncContext.title || `TV 90 (${syncContext.videoId})`,
+          duration: Number(localMeta?.duration || 0),
+        }
+      : await extractDirectStream(syncContext.videoId);
     const port = await this.ensureMediaServer();
     const lanIp = getLocalLanIp();
     const token = crypto.randomBytes(12).toString('hex');

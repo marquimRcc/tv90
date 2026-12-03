@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Layers, Tv } from 'lucide-react';
+import { KidsSyncView } from './components/KidsSyncView';
 import { NativePlayerApp } from './components/NativePlayerApp';
 import { WrapperShell } from './components/WrapperShell';
 
@@ -8,6 +9,14 @@ type StrategyMode = 'A' | 'B';
 
 export function App() {
   const [strategy, setStrategy] = useState<StrategyMode>('A');
+
+  const isKidsSyncView =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('view') === 'kids-sync';
+
+  if (isKidsSyncView) {
+    return <KidsSyncView open standalone />;
+  }
 
   const platformLabel = window.tv90Desktop?.isElectron
     ? `Desktop (${window.tv90Desktop.platform})`
